@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <TargetFramework>net8.0-windows10.0.18362.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.18362.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>nekodrop</AssemblyName>
     <RootNamespace>NekoDrop</RootNamespace>
-    <Version>2.7.4</Version>
+    <Version>2.7.5</Version>
     <Product>nekodrop</Product>
     <Description>nekodrop: AirDrop for Windows</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>

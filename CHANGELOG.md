@@ -6,6 +6,12 @@
 
 ---
 
+## v2.7.5 (Preview / 预览版)
+
+- **最低系统要求放宽到 Windows 10 1903（内部版本 18362）**：客户端目标框架、安装程序、MSIX 稀疏包的版本下限从 2004（19041）降到 1903（18362）；寄存器代理驱动从 UMDF 2.31 降到 2.29。驱动的用户态直连寄存器用到 `WdfDeviceMapIoSpace` / `WdfDeviceGetHardwareRegisterMappedAddress`，这两个都属于 UMDF 2.0 接口，1903 的 2.29 运行时具备，因此可以加载。/ **Lowered the minimum OS to Windows 10 1903 (build 18362)**: the client target framework, installer and MSIX sparse package now require 18362 instead of 19041, and the register-proxy driver targets UMDF 2.29 instead of 2.31. The user-mode register access uses `WdfDeviceMapIoSpace` / `WdfDeviceGetHardwareRegisterMappedAddress`, both UMDF 2.0 interfaces that the 2.29 runtime on 1903 provides, so the driver can load.
+
+以上改动只经过编译验证，**没有在真机 1903 上实测**；1903 已停止安全更新，建议升级到 Windows 10 22H2。/ These changes passed the build only and are **not verified on real 1903 hardware**; 1903 no longer receives security updates, so upgrading to Windows 10 22H2 is recommended.
+
 ## v2.7.4 (Preview / 预览版)
 
 这一版把 Beta（模块化、插件商店）和 Alpha（后端重做）合进了预览版。/ This preview brings the beta (modules, plugin store) and the alpha (backend rework) into the preview line.
