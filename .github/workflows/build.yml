@@ -492,6 +492,8 @@ jobs:
       SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'nekodrop' }}
       SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
       SIGNPATH_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'github-installer' }}
+      NEKODROP_CODESIGN_PFX: ${{ secrets.NEKODROP_CODESIGN_PFX }}
+      NEKODROP_CODESIGN_PFX_PASSWORD: ${{ secrets.NEKODROP_CODESIGN_PFX_PASSWORD }}
     steps:
       - name: Exclude workspace from Windows Defender
         shell: pwsh
@@ -601,6 +603,30 @@ jobs:
           name: installer-unsigned
           path: build/nekodrop-*-setup.exe
           if-no-files-found: error
+      - name: Sign installer (own certificate)
+        if: github.ref != 'refs/heads/feat/rust-frontend-migration' && env.SIGNPATH_API_TOKEN == '' && env.NEKODROP_CODESIGN_PFX != ''
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:NEKODROP_CODESIGN_PFX))
+          try {
+            $password = ConvertTo-SecureString -String $env:NEKODROP_CODESIGN_PFX_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+            if (-not $signtool) { throw 'signtool.exe not found' }
+            New-Item -ItemType Directory -Force build\signed | Out-Null
+            foreach ($installer in Get-ChildItem build\nekodrop-*-setup.exe) {
+              & $signtool.FullName sign /sha1 $cert.Thumbprint /fd SHA256 /d 'nekodrop' $installer.FullName
+              if ($LASTEXITCODE -ne 0) { throw "signtool sign failed ($LASTEXITCODE)" }
+              $signature = Get-AuthenticodeSignature $installer.FullName
+              if ($signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'installer signature does not match the imported certificate' }
+              "signed: $($installer.Name) -> $($signature.SignerCertificate.Subject)"
+              Copy-Item $installer.FullName build\signed\ -Force
+            }
+            if (-not (Get-ChildItem build\signed\nekodrop-*-setup.exe)) { throw 'no installer was signed' }
+          } finally {
+            Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+          }
       - name: Sign installer (SignPath)
         if: github.ref != 'refs/heads/feat/rust-frontend-migration' && env.SIGNPATH_API_TOKEN != ''
         uses: signpath/github-action-submit-signing-request@v3
