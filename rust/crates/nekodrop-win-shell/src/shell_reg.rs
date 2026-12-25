@@ -350,6 +350,9 @@ impl ContextMenuEnv for LiveContextMenuEnv {
     }
 
     fn add_package(&mut self, msix_path: &str, dir: &str) -> Result<(), String> {
+        if !nekodrop_win_platform::windows_version::supports_windows_2004() {
+            return Err("sparse package requires Windows 10 2004".into());
+        }
         let pm = PackageManager::new().map_err(|e| e.to_string())?;
         let opts = AddPackageOptions::new().map_err(|e| e.to_string())?;
         let dir_uri_str = file_uri(Path::new(dir), true);
@@ -433,10 +436,11 @@ pub fn list_registered_menu_packages() -> Result<Vec<RegisteredMenuPackage>, Str
             .map(|s| s.to_string_lossy())
             .unwrap_or_default();
         let ver = id.Version().unwrap_or_default();
-        let ext = pkg
-            .EffectiveExternalPath()
-            .map(|s| s.to_string_lossy())
-            .unwrap_or_default();
+        let ext = if nekodrop_win_platform::windows_version::supports_windows_2004() {
+            pkg.EffectiveExternalPath()
+                .map(|s| s.to_string_lossy())
+                .unwrap_or_default()
+        } else { String::new() };
         out.push(RegisteredMenuPackage {
             full_name,
             major: ver.Major,
@@ -453,6 +457,11 @@ fn reconcile_live_context_menu(exe: &str, send_menu_title: &str) {
         exe: exe.to_string(),
         verb: send_menu_title.to_string(),
     };
+    if !nekodrop_win_platform::windows_version::supports_windows_2004() {
+        tracing::info!("shell: sparse package unavailable; using classic menu");
+        env.write_classic_menu();
+        return;
+    }
     let _ = reconcile_context_menu(&mut env);
 }
 

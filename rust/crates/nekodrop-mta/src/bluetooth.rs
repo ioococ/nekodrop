@@ -43,7 +43,7 @@ struct PeerAddress {
 
 impl PeerAddress {
     fn open(self) -> W<BluetoothLEDevice> {
-        if self.kind != BluetoothAddressType::Unspecified {
+        if self.kind != BluetoothAddressType::Unspecified && nekodrop_win_platform::windows_version::supports_windows_2004() {
             if let Ok(device) = BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(
                 self.value, self.kind,
             ).and_then(|op| op.get()) {
@@ -84,7 +84,9 @@ fn scan(tx: SyncSender<Input>) -> W<BluetoothLEAdvertisementWatcher> {
                     if !text.is_empty() {
                         let address = PeerAddress {
                             value: e.BluetoothAddress()?,
-                            kind: e.BluetoothAddressType().unwrap_or(BluetoothAddressType::Unspecified),
+                            kind: if nekodrop_win_platform::windows_version::supports_windows_2004() {
+                                e.BluetoothAddressType().unwrap_or(BluetoothAddressType::Unspecified)
+                            } else { BluetoothAddressType::Unspecified },
                         };
                         let _ = tx.try_send(Input::Adv(address, id, text));
                     }

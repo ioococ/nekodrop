@@ -3,8 +3,8 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\..\..\scripts\toolchain.ps1"
 
-# 2.31: the newest UMDF Windows 10 2004-22H2 has (2.33 is Windows 11 only, issue #3).
-$umdfVersion = '2.31'
+# umdf 2 29 matches the windows 10 1903 runtime
+$umdfVersion = '2.29'
 $tools = Initialize-Toolchain -UmdfVersion $umdfVersion
 $umdfMajor, $umdfMinor = $umdfVersion.Split('.')
 $out = Join-Path $PSScriptRoot 'build'

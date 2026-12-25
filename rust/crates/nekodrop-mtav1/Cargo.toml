@@ -11,6 +11,8 @@ base64.workspace = true
 ctr = "0.9"
 hex.workspace = true
 nekodrop-plugin-sdk.workspace = true
+nekodrop-win-platform.workspace = true
+tracing.workspace = true
 nekodrop-transfer.workspace = true
 p256 = { workspace = true, features = ["ecdh"] }
 rand = "0.8"

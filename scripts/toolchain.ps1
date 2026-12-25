@@ -50,11 +50,22 @@ function Initialize-Toolchain {
                 Sort-Object Name | Select-Object -Last 1 -ExpandProperty Name
   if ($UmdfVersion) {
     $umdfInclude = "$wdk\Include\wdf\umdf\$UmdfVersion"
-    if (-not (Test-Path $umdfInclude)) {
-      throw "UMDF $UmdfVersion headers not found: install the WDK or unpack its NuGet package (README)."
+    $umdfLib = "$wdk\Lib\wdf\umdf\x64\$UmdfVersion"
+    if (-not (Test-Path $umdfInclude) -or -not (Test-Path $umdfLib)) {
+      $usable = Get-ChildItem "$wdk\Include\wdf\umdf" -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '^\d+\.\d+$' -and (Test-Path "$wdk\Lib\wdf\umdf\x64\$($_.Name)") } |
+                Sort-Object { [version]$_.Name }
+      $fallback = $usable | Where-Object { [version]$_.Name -ge [version]$UmdfVersion } | Select-Object -First 1
+      if (-not $fallback) { $fallback = $usable | Select-Object -Last 1 }
+      if (-not $fallback) {
+        throw "UMDF $UmdfVersion headers and libraries not found: install the WDK or unpack its NuGet package (README)."
+      }
+      Write-Host "UMDF $UmdfVersion headers or libraries unavailable; using UMDF $($fallback.Name) while declaring $UmdfVersion."
+      $umdfInclude = "$wdk\Include\wdf\umdf\$($fallback.Name)"
+      $umdfLib = "$wdk\Lib\wdf\umdf\x64\$($fallback.Name)"
     }
     $include += $umdfInclude
-    $lib += "$wdk\Lib\wdf\umdf\x64\$UmdfVersion"
+    $lib += $umdfLib
   }
 
   $env:INCLUDE = $include -join ';'

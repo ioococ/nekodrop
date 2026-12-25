@@ -20,9 +20,9 @@ DriverVer   = 11/16/2026,0.1.0.0
 PnpLockdown = 1
 
 [Manufacturer]
-%Provider% = Models, NTamd64.10.0...19041
+%Provider% = Models, NTamd64.10.0...18362
 
-[Models.NTamd64.10.0...19041]
+[Models.NTamd64.10.0...18362]
 %DeviceDesc% = WinUSB_Install, USB\VID_2357&PID_0150
 ; RTL8821CU is a composite device: the Wi-Fi function is USB interface 2 (MI_02).
 %DeviceDesc8821CU% = WinUSB_Install, USB\VID_0BDA&PID_C820&MI_02

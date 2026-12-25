@@ -148,7 +148,7 @@ public static class Shell
 
     static string ReadExternalPath(Windows.ApplicationModel.Package package)
     {
-        try { return package.EffectiveExternalPath ?? ""; }
+        try { return OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) ? package.EffectiveExternalPath ?? "" : ""; }
         catch (Exception) { return ""; }
     }
 
@@ -241,6 +241,11 @@ public static class Shell
                 ListPackages: ListRegisteredMenuPackages,
                 AddPackageAsync: async (msix, dir) =>
                 {
+                    if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+                    {
+                        Log?.Invoke("shell: sparse package unavailable; using classic menu");
+                        throw new NotSupportedException("sparse package requires Windows 10 2004");
+                    }
                     var options = new Windows.Management.Deployment.AddPackageOptions
                     {
                         ExternalLocationUri = new Uri(dir + Path.DirectorySeparatorChar),

@@ -87,7 +87,8 @@ internal sealed class ModuleBluetooth(Action<JsonObject> post, Func<long> pendin
         {
             _heard.Clear();
             var w = new BluetoothLEAdvertisementWatcher { ScanningMode = _active ? BluetoothLEScanningMode.Active : BluetoothLEScanningMode.Passive };
-            if (_extendedScan) w.AllowExtendedAdvertisements = true;
+            if (_extendedScan && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) w.AllowExtendedAdvertisements = true;
+            else if (_extendedScan) log("BLE extended scan unavailable; using legacy scan");
             w.Received += OnReceived;
             w.Stopped += OnStopped;
             _watcher = w;
@@ -97,7 +98,8 @@ internal sealed class ModuleBluetooth(Action<JsonObject> post, Func<long> pendin
         if (_advert is not null && _publisher is null)
         {
             var p = new BluetoothLEAdvertisementPublisher(_advert);
-            if (_extendedAdvert) p.UseExtendedAdvertisement = true;
+            if (_extendedAdvert && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) p.UseExtendedAdvertisement = true;
+            else if (_extendedAdvert) log("BLE extended advertising unavailable; using legacy advertising");
             p.StatusChanged += OnPublisher;
             _publisher = p;
             try { p.Start(); }
@@ -169,7 +171,7 @@ internal sealed class ModuleBluetooth(Action<JsonObject> post, Func<long> pendin
             }
             if (pending() > SlowModule) return;
             var heard = Heard(e.BluetoothAddress, e.RawSignalStrengthInDBm, e.Advertisement.LocalName, e.Advertisement.ServiceUuids, sections);
-            heard["addressType"] = e.BluetoothAddressType == BluetoothAddressType.Random ? "random" : "public";
+            heard["addressType"] = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) && e.BluetoothAddressType == BluetoothAddressType.Random ? "random" : "public";
             post(heard);
         }
         catch (Exception ex) { log($"ble_scan: {ex.GetType().Name} (0x{ex.HResult:X8})"); }

@@ -116,7 +116,11 @@ fn read_buffer_bytes(buf: &IBuffer) -> windows::core::Result<Vec<u8>> {
 fn start_watcher(tx: SyncSender<Input>) -> windows::core::Result<BluetoothLEAdvertisementWatcher> {
     let watcher = BluetoothLEAdvertisementWatcher::new()?;
     watcher.SetScanningMode(BluetoothLEScanningMode::Active)?;
-    let _ = watcher.SetAllowExtendedAdvertisements(true);
+    if nekodrop_win_platform::windows_version::supports_windows_2004() {
+        let _ = watcher.SetAllowExtendedAdvertisements(true);
+    } else {
+        tracing::info!("MTA v1: using legacy BLE scan");
+    }
     watcher.Received(&TypedEventHandler::<
         BluetoothLEAdvertisementWatcher,
         BluetoothLEAdvertisementReceivedEventArgs,
@@ -129,10 +133,9 @@ fn start_watcher(tx: SyncSender<Input>) -> windows::core::Result<BluetoothLEAdve
             return Ok(());
         }
         let ble_address = e.BluetoothAddress()?;
-        let addr_type = e
-            .BluetoothAddressType()
-            .ok()
-            .filter(|at| *at != BluetoothAddressType::Unspecified);
+        let addr_type = if nekodrop_win_platform::windows_version::supports_windows_2004() {
+            e.BluetoothAddressType().ok().filter(|at| *at != BluetoothAddressType::Unspecified)
+        } else { None };
         let adv = e.Advertisement()?;
         let local_name = adv
             .LocalName()
@@ -518,7 +521,7 @@ fn open_ble_device(
     ble_address: u64,
     addr_type: Option<BluetoothAddressType>,
 ) -> std::result::Result<BluetoothLEDevice, String> {
-    if let Some(at) = addr_type.filter(|at| *at != BluetoothAddressType::Unspecified) {
+    if let Some(at) = addr_type.filter(|at| *at != BluetoothAddressType::Unspecified && nekodrop_win_platform::windows_version::supports_windows_2004()) {
         if let Ok(dev) =
             BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(ble_address, at)
                 .and_then(|op| op.get())

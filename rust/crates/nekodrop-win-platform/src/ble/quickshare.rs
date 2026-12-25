@@ -830,8 +830,10 @@ mod win {
         let adv = BluetoothLEAdvertisement::new().ok()?;
         adv.DataSections().ok()?.Append(&sec).ok()?;
         let pub_ = BluetoothLEAdvertisementPublisher::Create(&adv).ok()?;
-        if extended {
+        if extended && crate::windows_version::supports_windows_2004() {
             let _ = pub_.SetUseExtendedAdvertisement(true);
+        } else if extended {
+            tracing::info!("Quick Share: using legacy BLE advertising");
         }
         let lbl = label.to_string();
         let _ = pub_.StatusChanged(&TypedEventHandler::<
@@ -953,7 +955,8 @@ mod win {
                     return;
                 }
 
-                let ext_supported = adapter.IsExtendedAdvertisingSupported().unwrap_or(false);
+                let ext_supported = crate::windows_version::supports_windows_2004()
+                    && adapter.IsExtendedAdvertisingSupported().unwrap_or(false);
                 let bt_addr = adapter.BluetoothAddress().unwrap_or(0);
                 {
                     let mut st = state_c.lock().unwrap();
@@ -972,7 +975,11 @@ mod win {
                         h.stop_watcher();
                         if let Ok(w) = BluetoothLEAdvertisementWatcher::new() {
                             let _ = w.SetScanningMode(BluetoothLEScanningMode::Active);
-                            let _ = w.SetAllowExtendedAdvertisements(true);
+                            if crate::windows_version::supports_windows_2004() {
+                                let _ = w.SetAllowExtendedAdvertisements(true);
+                            } else {
+                                log_c("Quick Share: using legacy BLE scan");
+                            }
                             let st_w = state_c.clone();
                             let h_w = handles_c.clone();
                             let peer_cb = on_peer_c.clone();
@@ -1052,9 +1059,9 @@ mod win {
                                         if !should_fetch_gatt_slots(local_ext, peer_ext) {
                                             continue;
                                         }
-                                        let addr_type = args
-                                            .BluetoothAddressType()
-                                            .unwrap_or(BluetoothAddressType::Unspecified);
+                                        let addr_type = if crate::windows_version::supports_windows_2004() {
+                                            args.BluetoothAddressType().unwrap_or(BluetoothAddressType::Unspecified)
+                                        } else { BluetoothAddressType::Unspecified };
                                         let hdr_key = format!("hdr:{hash:08X}");
                                         let addr_key = format!("addr:{addr:012X}:{addr_type:?}");
                                         let now = Instant::now();
@@ -1389,7 +1396,8 @@ mod win {
                 return false;
             }
             let dev_op = match addr_type {
-                BluetoothAddressType::Random | BluetoothAddressType::Public => {
+                BluetoothAddressType::Random | BluetoothAddressType::Public
+                    if crate::windows_version::supports_windows_2004() => {
                     BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(
                         ble_addr, addr_type,
                     )

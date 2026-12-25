@@ -47,7 +47,10 @@ public static class MtaEngine
             sb.AppendLine("Adapter: NONE");
             return sb.ToString();
         }
-        sb.AppendLine($"Adapter: LE={adapter.IsLowEnergySupported}, Peripheral={adapter.IsPeripheralRoleSupported}, ExtAdv={adapter.IsExtendedAdvertisingSupported}, MaxAdvLen={adapter.MaxAdvertisementDataLength}");
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            sb.AppendLine($"Adapter: LE={adapter.IsLowEnergySupported}, Peripheral={adapter.IsPeripheralRoleSupported}, ExtAdv={adapter.IsExtendedAdvertisingSupported}, MaxAdvLen={adapter.MaxAdvertisementDataLength}");
+        else
+            sb.AppendLine($"Adapter: LE={adapter.IsLowEnergySupported}, Peripheral={adapter.IsPeripheralRoleSupported}, ExtAdv=unavailable");
         sb.AppendLine();
 
         var addrMap = new Dictionary<ulong, int>();
@@ -57,8 +60,8 @@ public static class MtaEngine
         var watcher = new BluetoothLEAdvertisementWatcher
         {
             ScanningMode = BluetoothLEScanningMode.Active,
-            AllowExtendedAdvertisements = true,
         };
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) watcher.AllowExtendedAdvertisements = true;
         watcher.Received += (_, e) =>
         {
             int alias;

@@ -14,6 +14,7 @@ pub mod firewall;
 pub mod hooks;
 pub mod sandbox;
 pub mod uac;
+pub mod windows_version;
 
 pub use hooks::{
     clash_controller, dpapi_cipher, install_core_hooks, plugin_platform_hooks, CorePlatformHooks,

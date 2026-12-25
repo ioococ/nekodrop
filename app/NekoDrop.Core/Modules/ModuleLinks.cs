@@ -247,10 +247,12 @@ internal sealed class ModuleLinks(Action<JsonObject> post, Func<long> pending, A
             catch (Exception e) { log($"gatt_serve: {e.GetType().Name} (0x{e.HResult:X8})"); }
     }
 
-    static async Task<JsonObject> InfoAsync()
+    async Task<JsonObject> InfoAsync()
     {
         var adapter = await BluetoothAdapter.GetDefaultAsync();
         if (adapter is null) return new JsonObject { ["on"] = false };
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            log("BLE extended advertising unavailable; using legacy mode");
         var radio = await adapter.GetRadioAsync();
         return new JsonObject
         {
@@ -258,7 +260,7 @@ internal sealed class ModuleLinks(Action<JsonObject> post, Func<long> pending, A
             ["address"] = AddressText(adapter.BluetoothAddress),
             ["le"] = adapter.IsLowEnergySupported,
             ["server"] = adapter.IsPeripheralRoleSupported,
-            ["extended"] = adapter.IsExtendedAdvertisingSupported,
+            ["extended"] = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) && adapter.IsExtendedAdvertisingSupported,
             ["classic"] = adapter.IsClassicSupported,
         };
     }
@@ -268,6 +270,8 @@ internal sealed class ModuleLinks(Action<JsonObject> post, Func<long> pending, A
     Task<JsonObject> GattConnectAsync(JsonObject args) => Opening(server: false, async () =>
     {
         var address = Address(args);
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) && Text(args, "addressType") is "random" or "public")
+            log("BLE address type unavailable; connecting by address");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         timeout.CancelAfter(ConnectTimeout);
         var ct = timeout.Token;
@@ -276,8 +280,8 @@ internal sealed class ModuleLinks(Action<JsonObject> post, Func<long> pending, A
         {
             var device = Text(args, "addressType") switch
             {
-                "random" => await BluetoothLEDevice.FromBluetoothAddressAsync(address, BluetoothAddressType.Random).AsTask(ct),
-                "public" => await BluetoothLEDevice.FromBluetoothAddressAsync(address, BluetoothAddressType.Public).AsTask(ct),
+                "random" when OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) => await BluetoothLEDevice.FromBluetoothAddressAsync(address, BluetoothAddressType.Random).AsTask(ct),
+                "public" when OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041) => await BluetoothLEDevice.FromBluetoothAddressAsync(address, BluetoothAddressType.Public).AsTask(ct),
                 _ => await BluetoothLEDevice.FromBluetoothAddressAsync(address).AsTask(ct),
             };
             link.Device = device ?? throw new IOException("the device was not found");

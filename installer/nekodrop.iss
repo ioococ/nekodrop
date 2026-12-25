@@ -15,7 +15,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0.19041
+MinVersion=10.0.18362
 #ifdef WpfRollback
 OutputBaseFilename=rollback-wpf-{#AppVersion}-setup
 #else

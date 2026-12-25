@@ -617,8 +617,10 @@ mod win {
                 } else {
                     BluetoothLEScanningMode::Passive
                 });
-                if b.extended_scan {
+                if b.extended_scan && crate::windows_version::supports_windows_2004() {
                     let _ = w.SetAllowExtendedAdvertisements(true);
+                } else if b.extended_scan {
+                    (self.log)("BLE extended scan unavailable; using legacy scan");
                 }
 
                 let ble_arc = self.ble.clone();
@@ -689,7 +691,8 @@ mod win {
                             svcs.push(guid_to_string(&u));
                         }
                     }
-                    let addr_type = if e.BluetoothAddressType().ok() == Some(BluetoothAddressType::Random) {
+                    let addr_type = if crate::windows_version::supports_windows_2004()
+                        && e.BluetoothAddressType().ok() == Some(BluetoothAddressType::Random) {
                         "random"
                     } else {
                         "public"
@@ -738,8 +741,10 @@ mod win {
                     let adv = build_winrt_advertisement(parsed)?;
                     let p = BluetoothLEAdvertisementPublisher::Create(&adv)
                         .map_err(|e| format!("{e}"))?;
-                    if b.extended_advert {
+                    if b.extended_advert && crate::windows_version::supports_windows_2004() {
                         let _ = p.SetUseExtendedAdvertisement(true);
+                    } else if b.extended_advert {
+                        (self.log)("BLE extended advertising unavailable; using legacy advertising");
                     }
                     let ble_pub = self.ble.clone();
                     let post_pub = self.post.clone();
@@ -845,7 +850,7 @@ mod win {
                             "address": format_mac(adapter.BluetoothAddress().unwrap_or(0)),
                             "le": adapter.IsLowEnergySupported().unwrap_or(false),
                             "server": adapter.IsPeripheralRoleSupported().unwrap_or(false),
-                            "extended": adapter.IsExtendedAdvertisingSupported().unwrap_or(false),
+                            "extended": crate::windows_version::supports_windows_2004() && adapter.IsExtendedAdvertisingSupported().unwrap_or(false),
                             "classic": adapter.IsClassicSupported().unwrap_or(false),
                         }))
                     })
@@ -956,11 +961,11 @@ mod win {
                 tokio::task::spawn_blocking(move || -> Result<(Arc<GattLink>, String, u16, Value), String> {
                     ensure_mta();
                     let dev_op = match addr_type.as_str() {
-                        "random" => BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(
+                        "random" if crate::windows_version::supports_windows_2004() => BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(
                             address,
                             BluetoothAddressType::Random,
                         ),
-                        "public" => BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(
+                        "public" if crate::windows_version::supports_windows_2004() => BluetoothLEDevice::FromBluetoothAddressWithBluetoothAddressTypeAsync(
                             address,
                             BluetoothAddressType::Public,
                         ),

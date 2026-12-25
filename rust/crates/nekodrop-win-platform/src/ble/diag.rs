@@ -94,8 +94,11 @@ pub async fn scan_mta_diagnostics_secs(seconds: u64) -> MtaDiagReport {
 
         let le = adapter.IsLowEnergySupported().unwrap_or(false);
         let periph = adapter.IsPeripheralRoleSupported().unwrap_or(false);
-        let ext = adapter.IsExtendedAdvertisingSupported().unwrap_or(false);
-        let max_len = adapter.MaxAdvertisementDataLength().unwrap_or(0);
+        let ext = crate::windows_version::supports_windows_2004()
+            && adapter.IsExtendedAdvertisingSupported().unwrap_or(false);
+        let max_len = if crate::windows_version::supports_windows_2004() {
+            adapter.MaxAdvertisementDataLength().unwrap_or(0)
+        } else { 0 };
         out.push_str(&format!(
             "Adapter: LE={le}, Peripheral={periph}, ExtAdv={ext}, MaxAdvLen={max_len}\n\n"
         ));
@@ -116,7 +119,11 @@ pub async fn scan_mta_diagnostics_secs(seconds: u64) -> MtaDiagReport {
             }
         };
         let _ = watcher.SetScanningMode(BluetoothLEScanningMode::Active);
-        let _ = watcher.SetAllowExtendedAdvertisements(true);
+        if crate::windows_version::supports_windows_2004() {
+            let _ = watcher.SetAllowExtendedAdvertisements(true);
+        } else {
+            tracing::info!("MTA diagnostic scan: using legacy BLE scan");
+        }
 
         let addr_map_cb = addr_map.clone();
         let records_cb = records.clone();
